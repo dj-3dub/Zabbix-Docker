@@ -1,0 +1,18 @@
+services:
+  terraform:
+    image: hashicorp/terraform:1.17.2
+    working_dir: /workspace/terraform/aws
+    volumes:
+      - .:/workspace
+      # AWS shared config and credentials (profiles, SSO cache), read-only.
+      - ${HOME}/.aws:/root/.aws:ro
+    environment:
+      # Passed through from the host when set; unset variables stay unset.
+      - AWS_PROFILE
+      - AWS_REGION
+      - AWS_DEFAULT_REGION
+      - AWS_ACCESS_KEY_ID
+      - AWS_SECRET_ACCESS_KEY
+      - AWS_SESSION_TOKEN
+      - TF_VAR_db_password
+    entrypoint: ["terraform"]

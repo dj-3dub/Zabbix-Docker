@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get install -y ca-certificates curl git
+
+install -m 0755 -d /etc/apt/keyrings
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+chmod a+r /etc/apt/keyrings/docker.asc
+
+echo \
+  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu \
+  $(. /etc/os-release && echo "$VERSION_CODENAME") stable" > /etc/apt/sources.list.d/docker.list
+
+apt-get update
+apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+systemctl enable --now docker
+usermod -aG docker ubuntu
+
+install -d -o ubuntu -g ubuntu /opt/${project_name}
+if [[ -d /opt/${project_name}/.git ]]; then
+  git -C /opt/${project_name} fetch --all --tags
+  git -C /opt/${project_name} checkout ${repository_ref}
+  git -C /opt/${project_name} pull --ff-only origin ${repository_ref} || true
+else
+  git clone ${repository_url} /opt/${project_name}
+  git -C /opt/${project_name} checkout ${repository_ref}
+fi
+
+# Read the database password from SSM Parameter Store through the instance role.
+# The AWS CLI runs in a container on the host network: IMDSv2 uses a hop limit of 1,
+# so containers on the default bridge network cannot reach instance credentials.
+# Retry because a new instance profile can take a short while to become usable.
+DB_PASSWORD=""
+for attempt in $(seq 1 30); do
+  if DB_PASSWORD="$(docker run --rm --network host \
+      -e AWS_REGION=${aws_region} \
+      ${aws_cli_image} \
+      ssm get-parameter --name '${db_param_name}' --with-decryption \
+      --query Parameter.Value --output text)" && [[ -n "$DB_PASSWORD" ]]; then
+    break
+  fi
+  echo "Waiting for SSM parameter ${db_param_name} (attempt $attempt/30)..." >&2
+  sleep 10
+done
+
+if [[ -z "$DB_PASSWORD" ]]; then
+  echo "ERROR: could not read ${db_param_name} from SSM; Zabbix was not started." >&2
+  exit 1
+fi
+
+if [[ "$DB_PASSWORD" == *"'"* || "$DB_PASSWORD" == *$'\n'* ]]; then
+  echo "ERROR: the database password must not contain single quotes or newlines." >&2
+  exit 1
+fi
+
+# Write .env owner-only. The password is single-quoted so Compose and the
+# helper scripts (which source .env) both read it literally.
+umask 077
+{
+  echo "TZ=UTC"
+  echo "DB_USER=zabbix"
+  printf "DB_PASSWORD='%s'\n" "$DB_PASSWORD"
+  echo "DB_NAME=zabbix"
+  echo "WEB_PORT=8180"
+  echo "ZBX_PORT=10051"
+  echo "ZBX_AGENT_HOSTNAME=zabbix-host"
+} > /opt/${project_name}/.env
+unset DB_PASSWORD
+
+chown ubuntu:ubuntu /opt/${project_name}/.env
+chmod 600 /opt/${project_name}/.env
+cd /opt/${project_name}
+docker compose up -d

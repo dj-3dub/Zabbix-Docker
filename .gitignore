@@ -1,0 +1,57 @@
+# ==================================================
+# Zabbix Docker Monitoring Stack - Git Ignore Rules
+# ==================================================
+
+# --- Environment files ---
+.env
+.env.local
+.envrc
+*.env.backup
+
+# --- Database backups ---
+backups/*
+!backups/.gitkeep
+*.sql
+*.dump
+*.bak
+
+# --- Logs ---
+*.log
+logs/
+
+# --- Temporary files ---
+tmp/
+temp/
+*.tmp
+
+# --- Editor / IDE ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# --- Operating system files ---
+.DS_Store
+Thumbs.db
+
+# --- Python cache ---
+__pycache__/
+*.pyc
+*.pyo
+
+# --- Terraform ---
+# Provider lock files (.terraform.lock.hcl) are committed for reproducible runs.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!terraform/aws/terraform.tfvars.example
+crash.log
+crash.*.log
+*.tfplan
+
+# --- Docker ---
+docker-compose.override.yml
+
+# Screenshots in docs/screenshots/ and generated diagrams in docs/ are tracked.
