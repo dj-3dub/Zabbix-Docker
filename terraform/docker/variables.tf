@@ -49,7 +49,7 @@ variable "agent_hostname" {
 variable "timescaledb_image" {
   description = "TimescaleDB image."
   type        = string
-  default     = "timescale/timescaledb:2.29.3-pg16"
+  default     = "timescale/timescaledb:2.29.3-pg18"
 }
 
 variable "zabbix_version" {

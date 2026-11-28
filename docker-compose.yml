@@ -11,7 +11,7 @@ volumes:
 
 services:
   db:
-    image: timescale/timescaledb:2.29.3-pg16
+    image: timescale/timescaledb:2.29.3-pg18
     container_name: zbx-db
     restart: unless-stopped
     environment:

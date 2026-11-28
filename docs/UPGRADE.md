@@ -80,7 +80,7 @@ Example:
 zabbix/zabbix-server-pgsql      alpine-8.0.0
 zabbix/zabbix-web-nginx-pgsql  alpine-8.0.0
 zabbix/zabbix-agent2           alpine-8.0.0
-timescale/timescaledb          2.29.3-pg16
+timescale/timescaledb          2.29.3-pg18
 ```
 
 ---
@@ -281,7 +281,7 @@ Examples:
 
 ```text
 Zabbix 7.2 → 7.4
-PostgreSQL 15 → PostgreSQL 16
+PostgreSQL 16 → PostgreSQL 18
 TimescaleDB major version changes
 ```
 
@@ -312,6 +312,71 @@ docker exec -it zbx-db psql -U zabbix -d zabbix -X -c "ALTER EXTENSION timescale
 ```
 
 Take a backup with `make backup` first, and check `docker compose logs server` for TimescaleDB version warnings.
+
+## PostgreSQL 16 to 18
+
+The database image moved from `timescale/timescaledb:2.29.3-pg16` to `timescale/timescaledb:2.29.3-pg18`. Zabbix 8.0 supports PostgreSQL 15 through 18, and the TimescaleDB version stays at 2.29.3.
+
+A PostgreSQL major upgrade cannot reuse the old data directory. If you only change the image tag, the database container fails to start against the existing `zbx-db-data` volume. Existing installations move their data with a dump and restore. New installations need no extra steps.
+
+1. With the stack still running on PostgreSQL 16, take and check a backup:
+
+   ```bash
+   make backup
+   ls -lh backups/
+   ```
+
+2. Stop the stack and keep a copy of the PostgreSQL 16 volume for rollback:
+
+   ```bash
+   make down
+   docker volume create zbx-db-data-pg16-safety
+   docker run --rm \
+     -v zabbix-monitoring_zbx-db-data:/from:ro \
+     -v zbx-db-data-pg16-safety:/to \
+     alpine:3.20 sh -c 'cp -a /from/. /to/'
+   ```
+
+3. Remove the old database volume and start on PostgreSQL 18. Zabbix creates an empty schema on first start; the restore replaces it.
+
+   ```bash
+   docker volume rm zabbix-monitoring_zbx-db-data
+   make up
+   make status   # wait until every container is healthy
+   ```
+
+4. Restore the backup:
+
+   ```bash
+   make restore FILE=backups/<backup-file>.sql
+   ```
+
+5. Verify the new version and the data:
+
+   ```bash
+   docker exec zbx-db psql -U zabbix -d zabbix -tAc "SELECT version();"
+   docker exec zbx-db psql -U zabbix -d zabbix -tAc "SELECT count(*) FROM timescaledb_information.hypertables;"
+   make diag
+   ```
+
+   The first query should report PostgreSQL 18, and the second should return 10. Check that hosts, items, and history in the web UI match what you had before.
+
+`pg_dump` warns about circular foreign keys on `continuous_agg` during the backup. That warning comes from TimescaleDB's internal catalog, and the restore script handles it by running `timescaledb_pre_restore()` and `timescaledb_post_restore()` around the load.
+
+### Rolling back to PostgreSQL 16
+
+PostgreSQL 16 cannot read a PostgreSQL 18 data directory, so reverting only the image tag does not work. To roll back, stop the stack, set the image back to `2.29.3-pg16` in `docker-compose.yml`, replace the contents of the database volume with the safety copy, and start the stack:
+
+```bash
+make down
+docker run --rm \
+  -v zbx-db-data-pg16-safety:/from:ro \
+  -v zabbix-monitoring_zbx-db-data:/to \
+  alpine:3.20 sh -c 'find /to -mindepth 1 -delete && cp -a /from/. /to/'
+make up
+```
+
+Remove the safety volume with `docker volume rm zbx-db-data-pg16-safety` once you are confident in the upgrade.
 
 ---
 

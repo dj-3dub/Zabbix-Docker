@@ -18,7 +18,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Zabbix-8.0-D40000?logo=zabbix&logoColor=white" alt="Zabbix 8.0"/>
-  <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL 16"/>
+  <img src="https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL 18"/>
   <img src="https://img.shields.io/badge/TimescaleDB-2.29-FDB515?logo=timescale&logoColor=black" alt="TimescaleDB 2.29"/>
   <img src="https://img.shields.io/badge/Docker_Compose-ready-2496ED?logo=docker&logoColor=white" alt="Docker Compose"/>
   <img src="https://img.shields.io/badge/Terraform-1.17-844FBA?logo=terraform&logoColor=white" alt="Terraform 1.17"/>
@@ -50,7 +50,7 @@ This project packages a complete Zabbix monitoring platform into a reproducible,
 | | Feature | Details |
 |---|---|---|
 | 🐳 | **One-command deploy** | `make up` runs preflight checks, validates Compose, and starts the full stack |
-| 🗄️ | **Time-series storage** | PostgreSQL 16 with TimescaleDB hypertables for history and trends |
+| 🗄️ | **Time-series storage** | PostgreSQL 18 with TimescaleDB hypertables for history and trends |
 | 📌 | **Pinned versions** | Every container image and the Terraform CLI are version-pinned |
 | ☁️ | **Optional AWS deploy** | Terraform provisions VPC, EC2, IAM, and SSM; secrets never land in state or user data |
 | 💾 | **Backup & restore** | Scripted `pg_dump` backups and one-command restores |
@@ -105,7 +105,7 @@ flowchart LR
         web["🌐 Zabbix Web<br/>nginx + PHP"]
         server["⚙️ Zabbix Server"]
         agent["📡 Zabbix Agent 2"]
-        db[("🗄️ PostgreSQL 16<br/>+ TimescaleDB")]
+        db[("🗄️ PostgreSQL 18<br/>+ TimescaleDB")]
 
         web -->|SQL| db
         server -->|SQL| db
